@@ -30,7 +30,6 @@ r=subprocess.run([str(python),str(resources/'worker.py'),str(p.resolve())],input
 assert r.returncode==0,(r.stdout,r.stderr)
 pdf=PdfReader(p);assert '/AcroForm' not in pdf.trailer['/Root'];assert '/UnlockedSignature0' in pdf.pages[0]['/Resources']['/XObject']
 print('PASS signature appearance preserved in page content')
-print('All worker tests passed on',os.uname().machine)
 # Metadata-only updates must not be mistaken for content edits.
 import worker
 real_unlock = worker.unlock_pdf
@@ -59,3 +58,6 @@ else:
 assert p.read_bytes() == changed
 worker.unlock_pdf = real_unlock
 print('PASS concurrent content edit is preserved')
+from tests_signature import run_signature_regressions
+run_signature_regressions(resources, folder)
+print('All regression tests passed on', os.uname().machine)

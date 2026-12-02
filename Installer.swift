@@ -5,7 +5,8 @@ let app = NSApplication.shared
 app.setActivationPolicy(.accessory)
 app.activate(ignoringOtherApps: true)
 let alert = NSAlert()
-alert.messageText = "安装 mm姬 1.3.2"
+let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""
+alert.messageText = "安装 mm姬 \(version)"
 alert.informativeText = "兼容 Apple 芯片和 Intel Mac。安装后，将 PDF 拖到 mm姬 图标即可解锁。处理成功后替换原文件。"
 alert.addButton(withTitle: "安装到应用程序"); alert.addButton(withTitle: "取消")
 if alert.runModal() == .alertFirstButtonReturn {

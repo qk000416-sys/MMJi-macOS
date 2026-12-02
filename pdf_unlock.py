@@ -113,6 +113,37 @@ def prune_signature_fields(fields, seen=None):
     return kept
 
 
+def detach_signature_values(reader):
+    """Discard signature verification data before pypdf clones the document."""
+    root = reader.root_object
+    # These verification-only entries are already removed from the final output.
+    # Drop them now so cloning does not follow another reference to a signature.
+    root.pop(NameObject("/Perms"), None)
+    root.pop(NameObject("/DSS"), None)
+    pending = []
+    form = root.get("/AcroForm")
+    if form is not None:
+        pending.extend(form.get_object().get("/Fields", ArrayObject()).get_object())
+    for page in reader.pages:
+        pending.extend(page.get("/Annots", ArrayObject()).get_object())
+    seen = set()
+    while pending:
+        field = pending.pop().get_object()
+        if id(field) in seen:
+            continue
+        seen.add(id(field))
+        if field_type(field) == "/Sig":
+            # A signature's /Contents is not encrypted, even in an encrypted PDF.
+            # pypdf 6.10 + PyCryptodome otherwise tries AES decryption while
+            # cloning /V and raises "Padding is incorrect." Do not resolve /V:
+            # the existing workflow removes verification data and keeps /AP.
+            field.pop(NameObject("/V"), None)
+        pending.extend(field.get("/Kids", ArrayObject()).get_object())
+        parent = field.get("/Parent")
+        if parent is not None:
+            pending.append(parent)
+
+
 def unlock_pdf(data: bytes, password: str = "") -> tuple[bytes, int, int]:
     if not data or b"%PDF-" not in data[:1024]:
         raise PdfUnlockError("请选择有效的 PDF 文件。")
@@ -130,6 +161,7 @@ def unlock_pdf(data: bytes, password: str = "") -> tuple[bytes, int, int]:
             raise PdfUnlockError("该 PDF 设置了打开密码，请输入密码后重试；无法在不知道密码的情况下直接解密。", "password_required")
     if not reader.pages:
         raise PdfUnlockError("PDF 中没有可处理的页面。")
+    detach_signature_values(reader)
     writer = PdfWriter(clone_from=reader)
     count = 0
     for page in writer.pages:
